@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OrbitCalc — a 3D calculator you can turn in your hands</title>
+  <meta name="description" content="OrbitCalc is a feature-rich 3D calculator built with three.js: rotate it on every angle, click its keys, and calculate with scientific functions, memory and a history tape." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body data-theme="graphite">
+  <a class="skip-link" href="#panel">Skip to the keypad</a>
+
+  <header class="topbar">
+    <h1 class="brand">Orbit<span>Calc</span></h1>
+    <p class="tagline">A 3D calculator you can turn in your hands</p>
+    <nav class="topbar-actions" aria-label="View and settings">
+      <button id="btn-angle" type="button" aria-label="Angle mode: degrees. Activate to switch.">DEG</button>
+      <button id="btn-theme" type="button">Theme: Graphite</button>
+      <button id="btn-sound" type="button" aria-pressed="true">Sound: on</button>
+      <button id="btn-spin" type="button" aria-pressed="false">Auto-rotate: off</button>
+      <button id="btn-reset-view" type="button">Reset view</button>
+      <button id="btn-help" type="button" aria-haspopup="dialog">Help</button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="Three-dimensional calculator">
+      <canvas id="scene" aria-label="A 3D calculator you can drag to rotate and click to press its keys. The keypad panel and the keyboard offer the same functions."></canvas>
+      <p class="hint" id="hint">Drag to rotate · scroll or pinch to zoom · click the keys</p>
+    </section>
+
+    <aside class="panel" id="panel" aria-label="Keypad and history">
+      <section class="panel-section" aria-label="Keypad">
+        <h2>Keypad</h2>
+        <p class="panel-note">Mirrors the 3D keys — click one, or just type.</p>
+        <div class="keypad-grid" id="keypad"></div>
+      </section>
+
+      <section class="panel-section" aria-label="History">
+        <div class="history-head">
+          <h2>History</h2>
+          <button id="btn-clear-history" type="button">Clear</button>
+        </div>
+        <ol class="history-list" id="history-list"></ol>
+        <p class="history-empty" id="history-empty">No calculations yet. Press = and results land here.</p>
+      </section>
+    </aside>
+  </main>
+
+  <div id="announcer" class="visually-hidden" role="status" aria-live="polite"></div>
+
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <h2 id="help-title">OrbitCalc</h2>
+    <p class="help-lede">
+      A feature-rich 3D calculator you can turn in your hands. Drag the calculator
+      to rotate it on every angle, scroll or pinch to zoom, and click its keys —
+      or use the keypad panel and your keyboard.
+    </p>
+
+    <h3>Moving the 3D calculator</h3>
+    <ul>
+      <li><strong>Drag</strong> (mouse, or one finger): rotate on all angles</li>
+      <li><strong>Scroll wheel / pinch</strong>: zoom in and out</li>
+      <li><strong>Reset view</strong>: glide back to the default angle</li>
+      <li><strong>Auto-rotate</strong>: a slow showcase spin</li>
+    </ul>
+
+    <h3>Keyboard</h3>
+    <table class="help-keys">
+      <tbody>
+        <tr><th scope="row"><kbd>0</kbd>–<kbd>9</kbd> <kbd>.</kbd></th><td>digits and decimal point</td></tr>
+        <tr><th scope="row"><kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd> or <kbd>x</kbd></th><td>add, subtract, multiply, divide</td></tr>
+        <tr><th scope="row"><kbd>Enter</kbd> or <kbd>=</kbd></th><td>equals (press again to repeat the last operation)</td></tr>
+        <tr><th scope="row"><kbd>Esc</kbd> <kbd>C</kbd> <kbd>Delete</kbd></th><td>clear the calculation (memory and angle mode survive)</td></tr>
+        <tr><th scope="row"><kbd>Backspace</kbd></th><td>delete the last digit</td></tr>
+        <tr><th scope="row"><kbd>%</kbd></th><td>percent</td></tr>
+        <tr><th scope="row"><kbd>D</kbd></th><td>toggle degrees / radians</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Calculator notes</h3>
+    <ul>
+      <li>Operations run left to right, like a classic handheld: <em>2 + 3 × 4 = 20</em>.</li>
+      <li>Scientific keys — sin, cos, tan, ln, log, √, x², 1/x, x!, π, e — apply to the displayed value. Trig follows the DEG/RAD mode shown on the screen.</li>
+      <li>Memory: M+ and M− adjust the slot, MR recalls it, MC clears it. The screen shows <strong>M</strong> while memory is non-zero.</li>
+      <li>History keeps your last 100 calculations on this device; click an entry to reuse its result.</li>
+      <li>Domain errors (÷0, √ of a negative, log of 0, tan 90°, …) show a clear error instead of a wrong number.</li>
+    </ul>
+
+    <button id="help-close" type="button" class="help-close">Close</button>
+  </dialog>
+</body>
+</html>
