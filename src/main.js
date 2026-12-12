@@ -11,13 +11,17 @@
  */
 
 import * as THREE from '/vendor/three/build/three.module.js';
-import { Calculator } from './calculator.js';
+import { Calculator, formatNumber } from './calculator.js';
+import { evaluateExpression, ExpressionError } from './expression.js';
 import { KEY_LAYOUT } from './keys.js';
 import { themeById, nextThemeId } from './themes.js';
 import { createHistoryStore, memoryStorage } from './history.js';
 import { createScene } from './scene.js';
 import { createOrbitControls } from './controls.js';
 import { createSound } from './audio.js';
+import { createGraphWorkspace } from './graphui.js';
+import { createChartWorkspace } from './chartui.js';
+import { createProgramWorkspace } from './programui.js';
 
 const SETTINGS_KEY = 'orbitcalc.settings.v1';
 
@@ -52,6 +56,14 @@ const helpDialog = document.getElementById('help-dialog');
 const helpCloseBtn = document.getElementById('help-close');
 const clearHistoryBtn = document.getElementById('btn-clear-history');
 
+const algebraInput = document.getElementById('algebra-input');
+const algebraGoBtn = document.getElementById('algebra-go');
+const algebraResult = document.getElementById('algebra-result');
+
+const WORKSPACE_IDS = ['calc', 'graph', 'chart', 'program'];
+const workspaceTabs = WORKSPACE_IDS.map((id) => document.getElementById(`tab-${id}`));
+const workspaceSections = WORKSPACE_IDS.map((id) => document.getElementById(`workspace-${id}`));
+
 // --- persistence (never let a privacy-mode throw break the app) ---------------
 
 function safeStorage() {
@@ -82,7 +94,10 @@ const settings = loadSettings();
 
 function saveSettings() {
   try {
-    storage.setItem(SETTINGS_KEY, JSON.stringify({ themeId: currentTheme.id, soundOn: sound.isEnabled() }));
+    storage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ themeId: currentTheme.id, soundOn: sound.isEnabled(), workspace: activeWorkspace })
+    );
   } catch {
     // Preferences are a nicety; ignore write failures.
   }
@@ -130,6 +145,9 @@ function applyTheme(theme) {
   }
   rootStyle.colorScheme = theme.id === 'ivory' ? 'light' : 'dark';
   if (sceneView) sceneView.setTheme(theme);
+  // The plot canvases read their colours at draw time; a nudge repaints them.
+  workspaceViews.graph?.redraw();
+  workspaceViews.chart?.redraw();
   themeBtn.textContent = `Theme: ${theme.name}`;
 }
 
@@ -155,6 +173,109 @@ if (sceneView) {
     autoRotateSpeed: 0.28
   });
 }
+
+// --- workspaces (the tab bar) ------------------------------------------------------------------
+
+const workspaceViews = { graph: null, chart: null, program: null };
+let activeWorkspace = 'calc';
+
+/** Create a workspace's UI the first time it is shown (canvases need a visible box). */
+function ensureWorkspaceView(id) {
+  if (workspaceViews[id]) return workspaceViews[id];
+  const root = document.getElementById(`workspace-${id}`);
+  if (!root) return null;
+  const options = { storage, announce, getAngleMode: () => calc.getState().angleMode };
+  if (id === 'graph') workspaceViews.graph = createGraphWorkspace(root, options);
+  else if (id === 'chart') workspaceViews.chart = createChartWorkspace(root, options);
+  else if (id === 'program') workspaceViews.program = createProgramWorkspace(root, options);
+  return workspaceViews[id];
+}
+
+const WORKSPACE_NAMES = {
+  calc: 'Calculator',
+  graph: 'Graphing',
+  chart: 'Charting',
+  program: 'Programming'
+};
+
+function setWorkspace(id, { announceSwitch = true } = {}) {
+  if (!WORKSPACE_IDS.includes(id)) id = 'calc';
+  activeWorkspace = id;
+  WORKSPACE_IDS.forEach((workspaceId, index) => {
+    const section = workspaceSections[index];
+    const tab = workspaceTabs[index];
+    const active = workspaceId === id;
+    if (section) section.hidden = !active;
+    if (tab) {
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+    }
+  });
+  ensureWorkspaceView(id);
+  if (id === 'calc') handleResize();
+  settings.workspace = id;
+  saveSettings();
+  if (announceSwitch) announce(`${WORKSPACE_NAMES[id]} workspace`);
+}
+
+workspaceTabs.forEach((tab, index) => {
+  tab?.addEventListener('click', () => setWorkspace(WORKSPACE_IDS[index]));
+  tab?.addEventListener('keydown', (event) => {
+    const last = WORKSPACE_IDS.length - 1;
+    let next = null;
+    if (event.key === 'ArrowRight') next = index === last ? 0 : index + 1;
+    else if (event.key === 'ArrowLeft') next = index === 0 ? last : index - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = last;
+    if (next === null) return;
+    event.preventDefault();
+    workspaceTabs[next]?.focus();
+    setWorkspace(WORKSPACE_IDS[next]);
+  });
+});
+
+// The skip link targets the keypad, which lives in the Calc workspace.
+document.querySelector('.skip-link')?.addEventListener('click', () => {
+  if (activeWorkspace !== 'calc') setWorkspace('calc', { announceSwitch: false });
+});
+
+// --- algebra entry (textbook expressions with precedence) ------------------------------------------
+
+let algebraAns = 0;
+
+function evaluateAlgebra() {
+  const text = algebraInput.value.trim();
+  if (text === '') return;
+  sound.unlock();
+  try {
+    const value = evaluateExpression(text, {
+      vars: { ans: algebraAns },
+      angleMode: calc.getState().angleMode
+    });
+    algebraAns = value;
+    const display = formatNumber(value);
+    algebraResult.textContent = `= ${display}`;
+    algebraResult.classList.remove('error');
+    history.add({ expression: `${text} =`, result: display });
+    renderHistory();
+    sound.equals();
+    announce(`${text} equals ${display}. Stored as ans.`);
+  } catch (err) {
+    const message = err instanceof ExpressionError ? err.message : 'Cannot evaluate that expression';
+    algebraResult.textContent = message;
+    algebraResult.classList.add('error');
+    sound.error();
+    announce(`Error. ${message}`);
+  }
+}
+
+algebraGoBtn?.addEventListener('click', evaluateAlgebra);
+algebraInput?.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    evaluateAlgebra();
+  }
+});
 
 // --- the one path every key press takes ------------------------------------------------
 
@@ -202,6 +323,8 @@ function toggleAngle() {
   sound.keyClick();
   hideHint();
   announce(`Angle mode: ${calc.getState().angleMode === 'deg' ? 'degrees' : 'radians'}`);
+  // Graph curves and programs honour the mode; recompile what is on screen.
+  workspaceViews.graph?.refresh();
   refreshUI();
 }
 
@@ -316,6 +439,8 @@ window.addEventListener('keydown', (event) => {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
     // Let a focused button handle its own Enter/Space activation.
     if (tag === 'BUTTON' && (event.key === 'Enter' || event.key === ' ')) return;
+    // The graph canvas has its own keys (arrows pan, +/− zoom, 0 resets).
+    if (target.id === 'graph-canvas') return;
   }
   if (event.key === 'd' || event.key === 'D') {
     event.preventDefault();
@@ -414,10 +539,13 @@ let lastTime = performance.now();
 function frame(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
-  if (controls) controls.update(dt);
-  if (sceneView) {
-    sceneView.animate(dt);
-    sceneView.renderer.render(sceneView.scene, sceneView.camera);
+  // The 3D scene only runs while the Calc workspace is on screen.
+  if (activeWorkspace === 'calc') {
+    if (controls) controls.update(dt);
+    if (sceneView) {
+      sceneView.animate(dt);
+      sceneView.renderer.render(sceneView.scene, sceneView.camera);
+    }
   }
   requestAnimationFrame(frame);
 }
@@ -429,6 +557,7 @@ soundBtn.setAttribute('aria-pressed', String(sound.isEnabled()));
 soundBtn.textContent = `Sound: ${sound.isEnabled() ? 'on' : 'off'}`;
 renderHistory();
 refreshUI();
+setWorkspace(WORKSPACE_IDS.includes(settings.workspace) ? settings.workspace : 'calc', { announceSwitch: false });
 requestAnimationFrame(frame);
 
 // Debug/test hook: lets automated browser checks (and curious consoles) reach
@@ -439,5 +568,9 @@ window.__orbitcalc = {
   getControls: () => controls,
   getTheme: () => currentTheme,
   handleKey,
-  pickClientPoint: (clientX, clientY) => pickKey({ clientX, clientY })
+  pickClientPoint: (clientX, clientY) => pickKey({ clientX, clientY }),
+  setWorkspace,
+  getWorkspace: () => activeWorkspace,
+  getViews: () => workspaceViews,
+  evaluateAlgebra
 };

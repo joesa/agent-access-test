@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OrbitCalc — a 3D calculator you can turn in your hands</title>
-  <meta name="description" content="OrbitCalc is a feature-rich 3D calculator built with three.js: rotate it on every angle, click its keys, and calculate with scientific functions, memory and a history tape." />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>OrbitCalc — a 3D calculator with graphing, charts and programs</title>
+  <meta name="description" content="OrbitCalc is a feature-rich scientific calculator suite: a 3D calculator you can turn in your hands, an algebraic expression entry, function graphing, bar/line/scatter/pie charts with statistics, and a TI-Basic-style programming workspace — all on one page, mobile-first." />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/src/styles.css" />
   <script type="module" src="/src/main.js"></script>
@@ -14,7 +14,7 @@
 
   <header class="topbar">
     <h1 class="brand">Orbit<span>Calc</span></h1>
-    <p class="tagline">A 3D calculator you can turn in your hands</p>
+    <p class="tagline">3D calculator · graphing · charts · programs</p>
     <nav class="topbar-actions" aria-label="View and settings">
       <button id="btn-angle" type="button" aria-label="Angle mode: degrees. Activate to switch.">DEG</button>
       <button id="btn-theme" type="button">Theme: Graphite</button>
@@ -25,28 +25,185 @@
     </nav>
   </header>
 
-  <main class="layout">
-    <section class="stage" aria-label="Three-dimensional calculator">
-      <canvas id="scene" aria-label="A 3D calculator you can drag to rotate and click to press its keys. The keypad panel and the keyboard offer the same functions."></canvas>
-      <p class="hint" id="hint">Drag to rotate · scroll or pinch to zoom · click the keys</p>
+  <nav class="workspace-tabs" role="tablist" aria-label="Workspaces">
+    <button type="button" role="tab" id="tab-calc" class="ws-tab" aria-controls="workspace-calc" aria-selected="true">Calc</button>
+    <button type="button" role="tab" id="tab-graph" class="ws-tab" aria-controls="workspace-graph" aria-selected="false" tabindex="-1">Graph</button>
+    <button type="button" role="tab" id="tab-chart" class="ws-tab" aria-controls="workspace-chart" aria-selected="false" tabindex="-1">Chart</button>
+    <button type="button" role="tab" id="tab-program" class="ws-tab" aria-controls="workspace-program" aria-selected="false" tabindex="-1">Program</button>
+  </nav>
+
+  <main class="workspaces">
+    <!-- ——— Calc: the 3D calculator, algebra entry, keypad and history ——— -->
+    <section id="workspace-calc" class="workspace workspace-calc" role="tabpanel" aria-labelledby="tab-calc">
+      <div class="stage">
+        <canvas id="scene" aria-label="A 3D calculator you can drag to rotate and click to press its keys. The keypad panel and the keyboard offer the same functions."></canvas>
+        <p class="hint" id="hint">Drag to rotate · scroll or pinch to zoom · click the keys</p>
+      </div>
+
+      <aside class="panel" id="panel" aria-label="Keypad and history">
+        <section class="panel-section" aria-label="Algebra entry">
+          <h2>Algebra entry</h2>
+          <p class="panel-note">Type a full expression with real precedence — <code>2 + 3 × 4 ^ 2 = 50</code>, <code>sin(30) + √(16)</code>, <code>5! / (2 × 3!)</code>, even <code>∫(x^2, x, 0, 3)</code>.</p>
+          <div class="algebra-row">
+            <input id="algebra-input" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false"
+                   placeholder="e.g. sin(30) + √(16)" aria-label="Expression to evaluate" />
+            <button id="algebra-go" type="button" aria-label="Evaluate the expression">=</button>
+          </div>
+          <p id="algebra-result" class="algebra-result">The last answer is <code>ans</code> — try <code>2ans</code> next.</p>
+        </section>
+
+        <section class="panel-section" aria-label="Keypad">
+          <h2>Keypad</h2>
+          <p class="panel-note">Mirrors the 3D keys — click one, or just type.</p>
+          <div class="keypad-grid" id="keypad"></div>
+        </section>
+
+        <section class="panel-section" aria-label="History">
+          <div class="history-head">
+            <h2>History</h2>
+            <button id="btn-clear-history" type="button">Clear</button>
+          </div>
+          <ol class="history-list" id="history-list"></ol>
+          <p class="history-empty" id="history-empty">No calculations yet. Press = and results land here.</p>
+        </section>
+      </aside>
     </section>
 
-    <aside class="panel" id="panel" aria-label="Keypad and history">
-      <section class="panel-section" aria-label="Keypad">
-        <h2>Keypad</h2>
-        <p class="panel-note">Mirrors the 3D keys — click one, or just type.</p>
-        <div class="keypad-grid" id="keypad"></div>
-      </section>
-
-      <section class="panel-section" aria-label="History">
-        <div class="history-head">
-          <h2>History</h2>
-          <button id="btn-clear-history" type="button">Clear</button>
+    <!-- ——— Graph: plot functions of x ——— -->
+    <section id="workspace-graph" class="workspace workspace-graph" role="tabpanel" aria-labelledby="tab-graph" hidden>
+      <div class="graph-plot">
+        <canvas id="graph-canvas" tabindex="0"
+                aria-label="Graph of the functions you enter. Drag to pan, scroll or pinch to zoom, tap a curve to trace its value. Arrow keys pan, plus and minus zoom, 0 resets the window."></canvas>
+        <div class="plot-toolbar" role="group" aria-label="Zoom controls">
+          <button id="graph-zoom-in" type="button" aria-label="Zoom in">+</button>
+          <button id="graph-zoom-out" type="button" aria-label="Zoom out">−</button>
+          <button id="graph-square" type="button" aria-label="Make the axes square">Square</button>
+          <button id="graph-reset" type="button" aria-label="Reset the window to minus 10 to 10">Reset</button>
         </div>
-        <ol class="history-list" id="history-list"></ol>
-        <p class="history-empty" id="history-empty">No calculations yet. Press = and results land here.</p>
-      </section>
-    </aside>
+        <div id="graph-trace" class="plot-trace" hidden></div>
+      </div>
+
+      <div class="graph-side">
+        <section class="side-section" aria-label="Functions">
+          <h2>Functions</h2>
+          <div id="graph-funcs"></div>
+          <button id="graph-add-fn" type="button" class="wide-button">+ Add function</button>
+          <p class="side-note">Use <code>x</code> as the variable: <code>sin(x)</code>, <code>x^2 - 4</code>, <code>√(x)</code>, <code>d(x^3, x)</code>, <code>∫(x, x, 0, 2)</code>. Answers land in the Table and Analysis below.</p>
+        </section>
+
+        <section class="side-section" aria-label="Window">
+          <h2>Window</h2>
+          <div class="window-grid">
+            <label class="field"><span>x min</span><input id="graph-xmin" type="text" inputmode="decimal" autocomplete="off" /></label>
+            <label class="field"><span>x max</span><input id="graph-xmax" type="text" inputmode="decimal" autocomplete="off" /></label>
+            <label class="field"><span>y min</span><input id="graph-ymin" type="text" inputmode="decimal" autocomplete="off" /></label>
+            <label class="field"><span>y max</span><input id="graph-ymax" type="text" inputmode="decimal" autocomplete="off" /></label>
+          </div>
+        </section>
+
+        <section class="side-section" aria-label="Table of values">
+          <h2>Table</h2>
+          <div class="table-controls">
+            <label class="field"><span>x start</span><input id="graph-table-x0" type="text" inputmode="decimal" autocomplete="off" /></label>
+            <label class="field"><span>step</span><input id="graph-table-step" type="text" inputmode="decimal" autocomplete="off" /></label>
+            <label class="field"><span>rows</span>
+              <select id="graph-table-count">
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+              </select>
+            </label>
+          </div>
+          <div id="graph-table"></div>
+        </section>
+
+        <section class="side-section" aria-label="Roots and intersections">
+          <h2>Analysis</h2>
+          <div id="graph-analysis"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ——— Chart: data in, charts out ——— -->
+    <section id="workspace-chart" class="workspace workspace-chart" role="tabpanel" aria-labelledby="tab-chart" hidden>
+      <div class="chart-plot">
+        <canvas id="chart-canvas" aria-label="Your chart. Tap a bar, point or pie slice to read its value."></canvas>
+        <div id="chart-trace" class="plot-trace" hidden></div>
+      </div>
+
+      <div class="chart-side">
+        <section class="side-section" aria-label="Chart type">
+          <h2>Chart type</h2>
+          <div class="type-pills" role="radiogroup" aria-label="Chart type">
+            <label class="pill"><input type="radio" name="chart-type" value="bar" checked /><span>Bar</span></label>
+            <label class="pill"><input type="radio" name="chart-type" value="line" /><span>Line</span></label>
+            <label class="pill"><input type="radio" name="chart-type" value="scatter" /><span>Scatter</span></label>
+            <label class="pill"><input type="radio" name="chart-type" value="pie" /><span>Pie</span></label>
+          </div>
+          <label class="check-row"><input id="chart-regression" type="checkbox" /> <span>Show the least-squares fit line (line &amp; scatter)</span></label>
+        </section>
+
+        <section class="side-section" aria-label="Data">
+          <h2>Data</h2>
+          <div id="chart-series"></div>
+          <button id="chart-add-series" type="button" class="wide-button">+ Add series</button>
+          <p class="side-note">Rows take a <strong>label</strong> (bar categories, pie names) and optional numeric <strong>x</strong> / <strong>y</strong> values. Blank x counts 1, 2, 3… Pie charts use the first series with data.</p>
+        </section>
+
+        <section class="side-section" aria-label="Statistics">
+          <h2>Statistics</h2>
+          <div id="chart-stats"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ——— Program: TI-Basic-style coding ——— -->
+    <section id="workspace-program" class="workspace workspace-program" role="tabpanel" aria-labelledby="tab-program" hidden>
+      <div class="program-toolbar">
+        <button id="program-run" type="button" class="run-button">▶ Run</button>
+        <button id="program-clear" type="button">Clear output</button>
+        <label class="field toolbar-field"><span>Examples</span>
+          <select id="program-examples"></select>
+        </label>
+        <label class="field toolbar-field"><span>Library</span>
+          <select id="program-library"></select>
+        </label>
+        <label class="field toolbar-field name-field"><span>Name</span>
+          <input id="program-name" type="text" maxlength="32" autocomplete="off" placeholder="Program name" />
+        </label>
+        <button id="program-save" type="button">Save</button>
+        <button id="program-new" type="button">New</button>
+        <button id="program-delete" type="button">Delete</button>
+      </div>
+
+      <div class="program-main">
+        <div class="program-edit">
+          <label class="editor-label" for="program-source">Program</label>
+          <textarea id="program-source" rows="14" spellcheck="false" autocapitalize="off" autocorrect="off"
+                    autocomplete="off" aria-label="Program source code" placeholder="' Type a program, then press Run.&#10;Disp &quot;Hello, OrbitCalc!&quot;"></textarea>
+          <details class="program-ref">
+            <summary>Command reference</summary>
+            <ul>
+              <li><code>Disp expr [, expr]</code> — print numbers and <code>"text"</code>; <code>Print</code> and <code>Echo</code> are aliases.</li>
+              <li><code>Input ["prompt",] var</code> — ask for a number.</li>
+              <li><code>x = expr</code>, <code>expr → x</code>, <code>Let x = expr</code> — assignment.</li>
+              <li><code>If cond Then … Else … End If</code> — or one line: <code>If cond Then Disp x</code>.</li>
+              <li><code>For i = a To b [Step s] … End For</code> — <code>End</code> or <code>Next</code> also closes it.</li>
+              <li><code>While cond … End While</code> — repeat.</li>
+              <li><code>Lbl name</code>, <code>Goto name</code>, <code>Return</code>, <code>Stop</code>, <code>Cls</code>.</li>
+              <li><code>'</code> starts a comment; <code>:</code> chains statements on one line.</li>
+              <li>Expressions include <code>sin cos tan ln log √ ^ ! mod</code>, variables, <code>d(f, x)</code> and <code>∫(f, x, a, b)</code>.</li>
+              <li>Trig follows the DEG/RAD button in the top bar. Runs stop safely after 200,000 steps.</li>
+            </ul>
+          </details>
+        </div>
+        <div class="program-output">
+          <div id="program-console" class="program-console" tabindex="0" role="log" aria-live="off" aria-label="Program output"></div>
+          <p id="program-status" class="program-status" role="status">Write a program and press Run. Ctrl/Cmd + Enter runs too.</p>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div id="announcer" class="visually-hidden" role="status" aria-live="polite"></div>
@@ -54,20 +211,44 @@
   <dialog id="help-dialog" aria-labelledby="help-title">
     <h2 id="help-title">OrbitCalc</h2>
     <p class="help-lede">
-      A feature-rich 3D calculator you can turn in your hands. Drag the calculator
-      to rotate it on every angle, scroll or pinch to zoom, and click its keys —
-      or use the keypad panel and your keyboard.
+      A full scientific calculator suite in one page: a 3D calculator you can turn
+      in your hands, an algebraic expression entry with real operator precedence,
+      function graphing, data charts with statistics, and a TI-Basic-style
+      programming workspace. Four tabs switch between them; everything stays in
+      your browser.
     </p>
 
-    <h3>Moving the 3D calculator</h3>
+    <h3>Calc — the 3D calculator</h3>
     <ul>
-      <li><strong>Drag</strong> (mouse, or one finger): rotate on all angles</li>
-      <li><strong>Scroll wheel / pinch</strong>: zoom in and out</li>
-      <li><strong>Reset view</strong>: glide back to the default angle</li>
-      <li><strong>Auto-rotate</strong>: a slow showcase spin</li>
+      <li><strong>Drag</strong> (mouse, or one finger): rotate on all angles; <strong>scroll / pinch</strong>: zoom.</li>
+      <li>Press keys on the 3D object, the keypad panel, or your keyboard. <strong>Reset view</strong> glides home; <strong>Auto-rotate</strong> adds a slow spin.</li>
+      <li>Keys work like a classic handheld — <em>2 + 3 × 4 = 20</em> (immediate execution).</li>
+      <li><strong>Algebra entry</strong> (side panel): type full expressions with precedence — <em>2 + 3 × 4 ^ 2 = 50</em>. Supports <code>sin cos tan asin √ ln log exp ! %</code>, variables, <code>ans</code>, <code>d(f, x)</code> and <code>∫(f, x, a, b)</code>. Results join the History tape.</li>
     </ul>
 
-    <h3>Keyboard</h3>
+    <h3>Graph — plot functions of x</h3>
+    <ul>
+      <li>Type up to eight functions (<code>sin(x)</code>, <code>x^2 - 4</code>, <code>0.5x</code>…), tick one to plot it.</li>
+      <li><strong>Drag</strong> to pan, <strong>scroll / pinch</strong> to zoom, <strong>tap a curve</strong> to trace values; the toolbar has zoom, Square (equal axes) and Reset.</li>
+      <li>Keyboard on the focused canvas: arrows pan, <code>+</code>/<code>−</code> zoom, <code>0</code> resets.</li>
+      <li><strong>Table</strong> lists x and f(x); <strong>Analysis</strong> finds roots and intersections in view. Asymptotes (1/x, tan) are not joined by fake vertical lines.</li>
+    </ul>
+
+    <h3>Chart — data in, charts out</h3>
+    <ul>
+      <li>Type rows of label / x / y values into one or more series.</li>
+      <li>Draw <strong>bar</strong>, <strong>line</strong>, <strong>scatter</strong> or <strong>pie</strong> charts; tap anything to read its value.</li>
+      <li><strong>Statistics</strong> gives n, sum, mean, median, min, max and σ per series, plus a least-squares fit (y = a + bx, r²) you can draw on the chart.</li>
+    </ul>
+
+    <h3>Program — TI-Basic-style code</h3>
+    <ul>
+      <li>Write programs with <code>Disp</code>, <code>Input</code>, <code>If/Then/Else</code>, <code>For/To/Step</code>, <code>While</code>, <code>Lbl/Goto</code>, <code>Cls</code> — the Command reference inside the workspace lists everything.</li>
+      <li>Six examples are ready to load; save your programs in the browser library (24 slots).</li>
+      <li>Runs are guarded: endless loops stop after 200,000 steps, and errors report their line number.</li>
+    </ul>
+
+    <h3>Keyboard (Calc workspace)</h3>
     <table class="help-keys">
       <tbody>
         <tr><th scope="row"><kbd>0</kbd>–<kbd>9</kbd> <kbd>.</kbd></th><td>digits and decimal point</td></tr>
@@ -76,17 +257,16 @@
         <tr><th scope="row"><kbd>Esc</kbd> <kbd>C</kbd> <kbd>Delete</kbd></th><td>clear the calculation (memory and angle mode survive)</td></tr>
         <tr><th scope="row"><kbd>Backspace</kbd></th><td>delete the last digit</td></tr>
         <tr><th scope="row"><kbd>%</kbd></th><td>percent</td></tr>
-        <tr><th scope="row"><kbd>D</kbd></th><td>toggle degrees / radians</td></tr>
+        <tr><th scope="row"><kbd>D</kbd></th><td>toggle degrees / radians (applies to graph and programs too)</td></tr>
       </tbody>
     </table>
 
     <h3>Calculator notes</h3>
     <ul>
-      <li>Operations run left to right, like a classic handheld: <em>2 + 3 × 4 = 20</em>.</li>
-      <li>Scientific keys — sin, cos, tan, ln, log, √, x², 1/x, x!, π, e — apply to the displayed value. Trig follows the DEG/RAD mode shown on the screen.</li>
-      <li>Memory: M+ and M− adjust the slot, MR recalls it, MC clears it. The screen shows <strong>M</strong> while memory is non-zero.</li>
+      <li>The 3D keypad runs left to right, like a classic handheld: <em>2 + 3 × 4 = 20</em>. The Algebra entry uses real precedence: <em>2 + 3 × 4 = 14</em>.</li>
+      <li>Domain errors (÷0, √ of a negative, log of 0, tan 90°, …) show a clear message instead of a wrong number.</li>
       <li>History keeps your last 100 calculations on this device; click an entry to reuse its result.</li>
-      <li>Domain errors (÷0, √ of a negative, log of 0, tan 90°, …) show a clear error instead of a wrong number.</li>
+      <li>DEG/RAD, themes, graphs, chart data, programs and the tape all persist in your browser — nothing is uploaded anywhere.</li>
     </ul>
 
     <button id="help-close" type="button" class="help-close">Close</button>
