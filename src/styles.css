@@ -4,6 +4,13 @@
  * Every colour here is a CSS custom property that main.js sets from the
  * active theme (src/themes.js), so the page and the 3D scene always agree.
  * The fallback values match the Graphite theme in case styles load first.
+ *
+ * The layout is mobile-first and app-like: the body is a full-height column
+ * (100dvh) with the top bar, the workspace tab bar and the active workspace;
+ * each workspace scrolls inside itself, so nothing ever overflows the page or
+ * hides behind a bar. On narrow screens the calculator stacks (stage over
+ * panel) and the graph/chart plots stay sticky at the top while their controls
+ * scroll beneath them.
  */
 
 * {
@@ -17,17 +24,24 @@ body {
 
 body {
   margin: 0;
+  height: 100dvh; /* browsers without dvh keep the 100% above */
   font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--text, #e9ecf3);
   background: linear-gradient(160deg, var(--page-from, #20242e), var(--page-to, #0c0e13));
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* Keep notches, rounded corners and the home indicator off the content. */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
 }
 
 /* --- top bar ---------------------------------------------------------------- */
 
 .topbar {
+  flex: none;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -85,10 +99,64 @@ body {
   font-weight: 650;
 }
 
-/* --- layout ------------------------------------------------------------------ */
+/* --- workspace tab bar --------------------------------------------------------- */
 
-.layout {
+.workspace-tabs {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 0 10px;
+  background: var(--panel, rgba(18, 21, 28, 0.86));
+  border-bottom: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 14%, transparent);
+}
+
+.ws-tab {
+  flex: 1 1 0;
+  min-width: 64px;
+  min-height: 46px;
+  padding: 10px 6px;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-soft, #9aa3b2);
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+
+.ws-tab:hover {
+  color: var(--text, #e9ecf3);
+}
+
+.ws-tab[aria-selected="true"] {
+  color: var(--accent, #e0873c);
+  border-bottom-color: var(--accent, #e0873c);
+}
+
+/* --- workspaces ------------------------------------------------------------------ */
+
+.workspaces {
   flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.workspace {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: none;
+}
+
+.workspace[hidden] {
+  display: none;
+}
+
+/* --- Calc workspace: 3D stage + side panel ---------------------------------------- */
+
+.workspace-calc:not([hidden]) {
   display: flex;
   min-height: 0;
 }
@@ -115,6 +183,7 @@ body {
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
+  max-width: calc(100% - 32px);
   font-size: 0.8rem;
   color: var(--text-soft, #9aa3b2);
   background: var(--panel, rgba(18, 21, 28, 0.86));
@@ -122,6 +191,8 @@ body {
   border-radius: 999px;
   pointer-events: none;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: opacity 0.6s ease;
 }
 
@@ -157,7 +228,8 @@ body {
   gap: 22px;
 }
 
-.panel-section h2 {
+.panel-section h2,
+.side-section h2 {
   margin: 0 0 6px;
   font-size: 0.85rem;
   text-transform: uppercase;
@@ -165,13 +237,80 @@ body {
   color: var(--text-soft, #9aa3b2);
 }
 
-.panel-note {
+.panel-note,
+.side-note {
   margin: 0 0 10px;
   font-size: 0.78rem;
   color: var(--text-soft, #9aa3b2);
 }
 
-/* --- keypad ---------------------------------------------------------------------- */
+.side-note code,
+.panel-note code,
+.program-ref code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.95em;
+  background: color-mix(in srgb, var(--text, #e9ecf3) 10%, transparent);
+  padding: 1px 5px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+
+/* --- algebra entry ------------------------------------------------------------------ */
+
+.algebra-row {
+  display: flex;
+  gap: 8px;
+}
+
+#algebra-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 16px; /* ≥16 px: iOS never zooms the page on focus */
+  color: var(--text, #e9ecf3);
+  background: color-mix(in srgb, var(--text, #e9ecf3) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 25%, transparent);
+  border-radius: 10px;
+}
+
+#algebra-go {
+  flex: none;
+  min-width: 52px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #14161c;
+  background: var(--key-equals, #3fa7a5);
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+#algebra-go:hover {
+  filter: brightness(1.1);
+}
+
+.algebra-result {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  color: var(--text-soft, #9aa3b2);
+  overflow-wrap: anywhere;
+}
+
+.algebra-result strong {
+  color: var(--text, #e9ecf3);
+  font-size: 1rem;
+}
+
+.algebra-result.error {
+  color: #ff9a8a;
+  font-weight: 600;
+}
+
+/* --- keypad ------------------------------------------------------------------------- */
 
 .keypad-grid {
   display: grid;
@@ -229,7 +368,7 @@ body {
   outline-offset: 1px;
 }
 
-/* --- history ------------------------------------------------------------------------ */
+/* --- history ------------------------------------------------------------------------------ */
 
 .history-head {
   display: flex;
@@ -291,7 +430,741 @@ body {
   color: var(--text-soft, #9aa3b2);
 }
 
-/* --- help dialog ------------------------------------------------------------------------ */
+/* --- shared side-column pieces (graph / chart) ------------------------------------------ */
+
+.side-section {
+  padding: 14px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 10%, transparent);
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.field > span {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-soft, #9aa3b2);
+}
+
+.field input,
+.field select {
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px; /* no iOS focus-zoom */
+  color: var(--text, #e9ecf3);
+  background: color-mix(in srgb, var(--text, #e9ecf3) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 25%, transparent);
+  border-radius: 10px;
+}
+
+.wide-button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text, #e9ecf3);
+  background: color-mix(in srgb, var(--text, #e9ecf3) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 28%, transparent);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.wide-button:hover:not(:disabled) {
+  border-color: var(--accent, #e0873c);
+}
+
+.wide-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.plot-trace {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text, #e9ecf3);
+  background: var(--panel, rgba(18, 21, 28, 0.94));
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 30%, transparent);
+  border-radius: 8px;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+
+.plot-toolbar {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+}
+
+.plot-toolbar button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text, #e9ecf3);
+  background: var(--panel, rgba(18, 21, 28, 0.88));
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 30%, transparent);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.plot-toolbar button:hover {
+  border-color: var(--accent, #e0873c);
+}
+
+/* --- Graph workspace ------------------------------------------------------------------------- */
+
+.workspace-graph:not([hidden]) {
+  display: grid;
+  grid-template-areas: "side plot";
+  grid-template-columns: 350px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.graph-side {
+  grid-area: side;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--panel, rgba(18, 21, 28, 0.6));
+  border-right: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 12%, transparent);
+}
+
+.graph-plot {
+  grid-area: plot;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+#graph-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none; /* one finger pans the graph, not the page */
+  cursor: grab;
+}
+
+#graph-canvas:active {
+  cursor: grabbing;
+}
+
+.fn-row {
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 8%, transparent);
+}
+
+.fn-row:last-child {
+  border-bottom: 0;
+}
+
+.fn-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fn-toggle {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--accent, #e0873c);
+  cursor: pointer;
+}
+
+.fn-name {
+  flex: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-soft, #9aa3b2);
+  white-space: nowrap;
+}
+
+.fn-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color: var(--text, #e9ecf3);
+  background: color-mix(in srgb, var(--text, #e9ecf3) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 25%, transparent);
+  border-radius: 10px;
+}
+
+.fn-remove {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--text-soft, #9aa3b2);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 22%, transparent);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.fn-remove:hover {
+  color: #ff9a8a;
+  border-color: #ff9a8a;
+}
+
+.fn-error {
+  margin: 4px 0 0 32px;
+  font-size: 0.78rem;
+  color: #ff9a8a;
+  overflow-wrap: anywhere;
+}
+
+.window-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.table-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.table-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-soft, #9aa3b2);
+}
+
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 16%, transparent);
+  border-radius: 10px;
+}
+
+.data-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.85rem;
+}
+
+.data-table th,
+.data-table td {
+  padding: 6px 10px;
+  text-align: right;
+  border-bottom: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 10%, transparent);
+  white-space: nowrap;
+}
+
+.data-table thead th {
+  color: var(--text-soft, #9aa3b2);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.data-table tbody th {
+  text-align: left;
+  color: var(--text-soft, #9aa3b2);
+  font-weight: 600;
+}
+
+.data-table tr:last-child th,
+.data-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-err {
+  color: #ff9a8a;
+}
+
+.analysis-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.analysis-list li {
+  overflow-wrap: anywhere;
+}
+
+/* --- Chart workspace -------------------------------------------------------------------------------- */
+
+.workspace-chart:not([hidden]) {
+  display: grid;
+  grid-template-areas: "side chart";
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.chart-side {
+  grid-area: side;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--panel, rgba(18, 21, 28, 0.6));
+  border-right: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 12%, transparent);
+}
+
+.chart-plot {
+  grid-area: chart;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+#chart-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y; /* vertical page scroll still works over the chart */
+}
+
+.type-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  position: relative;
+  display: inline-flex;
+}
+
+.pill input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.pill span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 8px 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-soft, #9aa3b2);
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 25%, transparent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.pill input:checked + span {
+  color: var(--accent, #e0873c);
+  border-color: var(--accent, #e0873c);
+}
+
+.pill input:focus-visible + span {
+  outline: 2px solid var(--accent, #e0873c);
+  outline-offset: 2px;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: var(--text-soft, #9aa3b2);
+  cursor: pointer;
+}
+
+.check-row input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: var(--accent, #e0873c);
+  cursor: pointer;
+}
+
+.series-card {
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 16%, transparent);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+
+.series-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.series-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.series-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-soft, #9aa3b2);
+}
+
+.series-label input {
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 16px;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text, #e9ecf3);
+  background: color-mix(in srgb, var(--text, #e9ecf3) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 25%, transparent);
+  border-radius: 10px;
+}
+
+.series-remove {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--text-soft, #9aa3b2);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 22%, transparent);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.series-remove:hover {
+  color: #ff9a8a;
+  border-color: #ff9a8a;
+}
+
+.data-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.data-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 36px;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.data-header {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-soft, #9aa3b2);
+  padding: 0 2px;
+}
+
+.data-row input {
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--text, #e9ecf3);
+  background: color-mix(in srgb, var(--text, #e9ecf3) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 25%, transparent);
+  border-radius: 8px;
+}
+
+.row-remove {
+  width: 36px;
+  height: 36px;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--text-soft, #9aa3b2);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 22%, transparent);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.row-remove:hover {
+  color: #ff9a8a;
+  border-color: #ff9a8a;
+}
+
+.add-row {
+  margin-top: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text, #e9ecf3);
+  background: transparent;
+  border: 1px dashed color-mix(in srgb, var(--text, #e9ecf3) 35%, transparent);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.add-row:hover:not(:disabled) {
+  border-color: var(--accent, #e0873c);
+  color: var(--accent, #e0873c);
+}
+
+.add-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.stat-card {
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 16%, transparent);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+
+.stat-card h3 {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.stat-list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 14px;
+}
+
+.stat-pair {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.84rem;
+  min-width: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 8%, transparent);
+  padding: 2px 0;
+}
+
+.stat-pair dt {
+  color: var(--text-soft, #9aa3b2);
+  white-space: nowrap;
+}
+
+.stat-pair dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.stats-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-soft, #9aa3b2);
+}
+
+/* --- Program workspace ---------------------------------------------------------------------------------- */
+
+.workspace-program:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.program-toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 12%, transparent);
+  background: var(--panel, rgba(18, 21, 28, 0.6));
+}
+
+.program-toolbar > button {
+  min-height: 42px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text, #e9ecf3);
+  background: color-mix(in srgb, var(--text, #e9ecf3) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 28%, transparent);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.program-toolbar > button:hover {
+  border-color: var(--accent, #e0873c);
+}
+
+.program-toolbar .run-button {
+  background: var(--key-equals, #3fa7a5);
+  border-color: rgba(0, 0, 0, 0.3);
+  color: #101413;
+}
+
+.toolbar-field {
+  flex: 0 1 170px;
+  min-width: 130px;
+}
+
+.name-field {
+  flex: 1 1 160px;
+}
+
+.program-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+}
+
+.program-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-label {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-soft, #9aa3b2);
+}
+
+#program-source {
+  flex: 1;
+  min-height: 180px;
+  resize: vertical;
+  padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 16px; /* no iOS focus-zoom; comfortable on phones */
+  line-height: 1.55;
+  tab-size: 2;
+  color: var(--text, #e9ecf3);
+  background: color-mix(in srgb, var(--screen, #0e1418) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 22%, transparent);
+  border-radius: 12px;
+}
+
+.program-ref {
+  font-size: 0.84rem;
+  color: var(--text-soft, #9aa3b2);
+}
+
+.program-ref summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.program-ref ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.program-output {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.program-console {
+  flex: 1;
+  min-height: 180px;
+  overflow: auto;
+  padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  background: color-mix(in srgb, var(--screen, #0e1418) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text, #e9ecf3) 22%, transparent);
+  border-radius: 12px;
+}
+
+.console-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 1.4em;
+}
+
+.console-error {
+  color: #ff9a8a;
+  font-weight: 600;
+}
+
+.console-dim,
+.console-truncated {
+  color: var(--text-soft, #9aa3b2);
+  font-style: italic;
+}
+
+.program-status {
+  margin: 0;
+  flex: none;
+  font-size: 0.85rem;
+  color: var(--text-soft, #9aa3b2);
+  overflow-wrap: anywhere;
+}
+
+.program-status.error {
+  color: #ff9a8a;
+  font-weight: 600;
+}
+
+/* --- help dialog --------------------------------------------------------------------------------- */
 
 dialog {
   border: 1px solid rgba(140, 150, 170, 0.45);
@@ -334,6 +1207,14 @@ dialog li {
   margin: 4px 0;
 }
 
+dialog code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.9em;
+  background: color-mix(in srgb, var(--text, #e9ecf3) 10%, transparent);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
 .help-keys {
   border-collapse: collapse;
   width: 100%;
@@ -361,7 +1242,7 @@ dialog li {
   margin-top: 18px;
 }
 
-/* --- accessibility helpers ---------------------------------------------------------------- */
+/* --- accessibility helpers ------------------------------------------------------------------------- */
 
 .visually-hidden {
   position: absolute;
@@ -398,21 +1279,38 @@ dialog li {
   outline-offset: 2px;
 }
 
-/* --- narrow screens ------------------------------------------------------------------------- */
+/* --- narrow screens: everything stacks, plots stay sticky ------------------------------------------ */
 
 @media (max-width: 900px) {
-  body {
-    overflow: auto;
+  .topbar {
+    padding: 8px 12px;
+    gap: 4px 10px;
   }
 
-  .layout {
+  .tagline {
+    display: none;
+  }
+
+  .topbar-actions button {
+    font-size: 0.72rem;
+    padding: 5px 9px;
+  }
+
+  .workspace-tabs {
+    padding: 0 4px;
+  }
+
+  /* Calc: stage over panel, the whole workspace scrolls inside itself. */
+  .workspace-calc:not([hidden]) {
     flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .stage {
     flex: none;
-    height: 56vh;
-    min-height: 340px;
+    height: 52vh;
+    min-height: 300px;
   }
 
   .panel {
@@ -420,6 +1318,79 @@ dialog li {
     border-left: none;
     border-top: 1px solid rgba(140, 150, 170, 0.28);
     overflow-y: visible;
+    flex: none;
+  }
+
+  /* Graph + Chart: the plot pins to the top while its controls scroll. */
+  .workspace-graph:not([hidden]),
+  .workspace-chart:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .graph-plot,
+  .chart-plot {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex: none;
+    height: 44vh;
+    min-height: 260px;
+    background: linear-gradient(160deg, var(--page-from, #20242e), var(--page-to, #0c0e13));
+  }
+
+  .chart-plot {
+    height: 40vh;
+    min-height: 240px;
+  }
+
+  .graph-side,
+  .chart-side {
+    overflow-y: visible;
+    border-right: none;
+    background: transparent;
+  }
+
+  /* Program: editor over console, workspace scrolls. */
+  .workspace-program:not([hidden]) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .program-main {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+  }
+
+  #program-source {
+    flex: none;
+    min-height: 220px;
+  }
+
+  .program-console {
+    flex: none;
+    min-height: 200px;
+    max-height: 45vh;
+  }
+}
+
+/* Coarse pointers get comfortably large targets everywhere. */
+@media (pointer: coarse) {
+  .ws-tab {
+    min-height: 50px;
+  }
+
+  .fn-toggle {
+    width: 28px;
+    height: 28px;
+  }
+
+  .check-row input {
+    width: 26px;
+    height: 26px;
   }
 }
 
